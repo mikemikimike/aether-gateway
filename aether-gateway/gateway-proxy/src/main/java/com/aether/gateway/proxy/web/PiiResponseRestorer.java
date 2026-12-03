@@ -57,6 +57,6 @@ final class PiiResponseRestorer {
     }
 
     private static StreamChunk withContent(StreamChunk chunk, String content) {
-        return new StreamChunk(chunk.id(), chunk.index(), content, chunk.last(), chunk.toolCallDeltas(), chunk.finishReason(), chunk.usage());
+        return new StreamChunk(chunk.id(), chunk.index(), content, chunk.last(), chunk.toolCallDeltas(), chunk.finishReason(), chunk.usage(), chunk.initialUsage());
     }
 }

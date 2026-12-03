@@ -41,9 +41,14 @@ public sealed interface ProviderResponse permits
      * stream, set on the last chunk by adapters whose provider reports
      * one. Null means none was reported, and the caller falls back to
      * its pre-request estimate.
+     *
+     * <p>{@code initialUsage} carries an adapter's input count when the
+     * provider reports it before the final chunk. It is kept separate so
+     * existing OpenAI-style callers still see {@code usage} only on the
+     * terminal chunk.
      */
     record StreamChunk(String id, int index, String deltaContent, boolean last, List<ToolCallDelta> toolCallDeltas, String finishReason,
-                       Usage usage, ThinkingBlock thinkingDelta)
+                       Usage usage, Usage initialUsage, ThinkingBlock thinkingDelta)
             implements ProviderResponse {
         public StreamChunk {
             toolCallDeltas = toolCallDeltas == null ? List.of() : List.copyOf(toolCallDeltas);
@@ -51,11 +56,16 @@ public sealed interface ProviderResponse permits
 
         public StreamChunk(String id, int index, String deltaContent, boolean last, List<ToolCallDelta> toolCallDeltas, String finishReason,
                            Usage usage) {
-            this(id, index, deltaContent, last, toolCallDeltas, finishReason, usage, null);
+            this(id, index, deltaContent, last, toolCallDeltas, finishReason, usage, null, null);
+        }
+
+        public StreamChunk(String id, int index, String deltaContent, boolean last, List<ToolCallDelta> toolCallDeltas, String finishReason,
+                           Usage usage, Usage initialUsage) {
+            this(id, index, deltaContent, last, toolCallDeltas, finishReason, usage, initialUsage, null);
         }
 
         public static StreamChunk thinking(String id, int index, ThinkingBlock thinkingDelta) {
-            return new StreamChunk(id, index, "", false, List.of(), null, null, thinkingDelta);
+            return new StreamChunk(id, index, "", false, List.of(), null, null, null, thinkingDelta);
         }
 
         public StreamChunk(String id, int index, String deltaContent, boolean last, List<ToolCallDelta> toolCallDeltas, String finishReason) {

@@ -639,7 +639,7 @@ public class ChatCompletionController {
     private ServerSentEvent<String> streamChunkEvent(String id, String model, String deltaContent, boolean last) {
         var delta = new DeltaDto(deltaContent);
         var choice = new StreamChoiceDto(0, delta, last ? "stop" : null);
-        var chunk = new StreamChunkResponseDto(id, "chat.completion.chunk", Instant.now().getEpochSecond(), model, List.of(choice));
+        var chunk = new StreamChunkResponseDto(id, "chat.completion.chunk", Instant.now().getEpochSecond(), model, List.of(choice), null);
         return ServerSentEvent.builder(mapper.toJson(chunk)).build();
     }
 

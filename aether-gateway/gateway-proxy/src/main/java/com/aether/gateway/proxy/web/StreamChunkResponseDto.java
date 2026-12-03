@@ -7,5 +7,6 @@ public record StreamChunkResponseDto(
         String object,
         long created,
         String model,
-        List<StreamChoiceDto> choices) {
+        List<StreamChoiceDto> choices,
+        UsageDto usage) {
 }

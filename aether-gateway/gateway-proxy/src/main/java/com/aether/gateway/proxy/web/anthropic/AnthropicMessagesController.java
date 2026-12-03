@@ -21,12 +21,15 @@ import org.springframework.web.server.ServerWebInputException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 import java.util.UUID;
 
 @RestController
 public class AnthropicMessagesController {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final ChatCompletionController chatCompletionController;
     private final ApiKeyLookupPort apiKeyLookupPort;
@@ -103,11 +106,24 @@ public class AnthropicMessagesController {
     }
 
     private static Flux<ServerSentEvent<String>> anthropicEvents(Flux<?> openAiEvents, String model) {
-        AnthropicStreamTranslation.Step start = AnthropicStreamTranslation.start("msg_" + UUID.randomUUID(), model);
-        return openAiEvents.ofType(ServerSentEvent.class)
-                .map(event -> String.valueOf(event.data()))
-                .scan(start, (step, data) -> AnthropicStreamTranslation.next(step.state(), data))
-                .flatMapIterable(AnthropicStreamTranslation.Step::events)
+        Flux<String> data = openAiEvents.ofType(ServerSentEvent.class)
+                .map(event -> String.valueOf(event.data()));
+        return data.switchOnFirst((first, chunks) -> {
+                    int inputTokens = first.hasValue() ? inputTokens(first.get()) : 0;
+                    AnthropicStreamTranslation.Step start = AnthropicStreamTranslation.start("msg_" + UUID.randomUUID(), model, inputTokens);
+                    return chunks
+                            .scan(start, (step, chunk) -> AnthropicStreamTranslation.next(step.state(), chunk))
+                            .flatMapIterable(AnthropicStreamTranslation.Step::events);
+                }, false)
                 .map(event -> ServerSentEvent.builder(event.data().toString()).event(event.event()).build());
+    }
+
+    private static int inputTokens(String data) {
+        try {
+            JsonNode usage = JSON.readTree(data).path("usage");
+            return usage.path("prompt_tokens").asInt(0);
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
     }
 }

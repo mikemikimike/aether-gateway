@@ -257,6 +257,32 @@ class AnthropicMessagesControllerTest {
     }
 
     @Test
+    void streamsTheProvidersInputAndOutputTokenCounts() {
+        var chunks = Flux.just(
+                new ProviderResponse.StreamChunk("s", 0, "", false, List.of(), null, Usage.of(12, 0)),
+                new ProviderResponse.StreamChunk("s", 1, "Hello", false),
+                new ProviderResponse.StreamChunk("s", 2, "", true, List.of(), "stop", Usage.of(12, 4)));
+        when(chatStreamUseCase.stream(any())).thenReturn(JdkFlowAdapter.publisherToFlowPublisher(chunks));
+
+        String body = client().post().uri("/v1/messages")
+                .header("x-api-key", KNOWN_KEY)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request(true))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).returnResult().getResponseBody();
+
+        List<JsonNode> events = Arrays.stream(body.split("\n"))
+                .filter(line -> line.startsWith("data:"))
+                .map(line -> JSON.readTree(line.substring("data:".length()).strip()))
+                .toList();
+        assertThat(events.getFirst().get("type").asString()).isEqualTo("message_start");
+        assertThat(events.getFirst().get("message").get("usage").get("input_tokens").asInt()).isEqualTo(12);
+        assertThat(events.stream().filter(event -> "message_delta".equals(event.get("type").asString())).findFirst())
+                .get().extracting(event -> event.get("usage").get("output_tokens").asInt()).isEqualTo(4);
+    }
+
+    @Test
     void aStreamThatFailsBeforeItsFirstChunkIsAnAnthropicError() {
         when(chatStreamUseCase.stream(any())).thenReturn(JdkFlowAdapter.publisherToFlowPublisher(
                 Flux.<ProviderResponse.StreamChunk>error(new ProviderStreamException(503, "provider_unavailable", "down", true))));

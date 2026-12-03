@@ -122,7 +122,8 @@ public class ChatCompletionDtoMapper {
         String finishReason = chunk.last() ? (chunk.finishReason() != null ? chunk.finishReason() : "stop") : null;
         var choice = new StreamChoiceDto(0, delta, finishReason);
         return new StreamChunkResponseDto(
-                chunk.id(), "chat.completion.chunk", Instant.now().getEpochSecond(), model, List.of(choice));
+                chunk.id(), "chat.completion.chunk", Instant.now().getEpochSecond(), model, List.of(choice),
+                chunk.initialUsage() != null ? toDto(chunk.initialUsage()) : chunk.usage() == null ? null : toDto(chunk.usage()));
     }
 
     private static String reasoningDelta(ThinkingBlock delta) {
